@@ -1,0 +1,11 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dop-amine/kit/main/schema/kit.app.schema.json",
+  "archetype": "workbench",
+  "platform": "web-static",
+  "rationale": "Longbox is not on Kit; this file only carries the brand block that Kit's kit-icons turns into the app's icons and manifest.",
+  "brand": {
+    "name": "Longbox",
+    "mark": "brand/mark.svg",
+    "color": "#0088b7"
+  }
+}
