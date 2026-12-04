@@ -239,7 +239,8 @@ node test/sync.test.mjs      # 10 assertions — ticks and merge rules
 node test/orders.test.mjs    # 35 assertions — library, editing, import, history,
                              #                 backup/restore, migration
 node --check server.mjs
-python3 scripts/make-icon.py # regenerate the iOS home-screen icon (stdlib only)
+# regenerate the icons, manifest and og.png from brand/mark.svg + kit.app.json, from a Kit checkout:
+NODE_PATH=<kit>/registry/node_modules node <kit>/registry/src/files/kit-icons.mjs kit.app.json --out public
 ```
 
 No framework and no dependencies. The two API suites spawn the real server
