@@ -47,6 +47,14 @@
     padding-bottom:86px;
   }
   .wrap{max-width:820px;margin:0 auto;padding:0 18px}
+  /* Installed on iOS 26, a scrolling document draws its text behind the clock, and nothing
+     pinned on top covers it. So the app scrolls a box inside the page instead; in a browser
+     tab the document still scrolls. The padding is the body's, kept clear of the footer bar. */
+  @media screen and (display-mode:standalone){
+    html,body{height:100%;overflow:hidden}
+    body{padding-bottom:0}
+    .scroller{height:100%;overflow-y:auto;overscroll-behavior:contain;padding-bottom:86px}
+  }
 
   /* ---------- library bar (which reading order) ---------- */
   .library{
@@ -307,6 +315,7 @@
 </head>
 <body style="background:#0D0D0F;color:#F2F1EB">
 
+<div class="scroller">
 <div class="wrap">
   <div class="library">
     <select id="orderSelect" aria-label="Reading order"></select>
@@ -380,6 +389,7 @@
     <span>Yours to amend</span>
     <span id="tagline"></span>
   </footer>
+</div>
 </div>
 
 <div class="dock" style="background:#17171B;color:#F2F1EB">
