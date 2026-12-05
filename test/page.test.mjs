@@ -43,6 +43,11 @@ test("the controls the app needs are present", async () => {
   }
 });
 
+test("the home-screen app keeps an opaque status bar", async () => {
+  // iOS 26 sizes a translucent-bar home-screen app a status bar short of the screen.
+  assert.match(html, /status-bar-style" content="default"/);
+});
+
 test("user text never goes through innerHTML", async () => {
   // Everything on this page is user-editable now. The one permitted use is the
   // progress counter, which interpolates two numbers and no user input.
