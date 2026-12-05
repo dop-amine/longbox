@@ -48,6 +48,12 @@ test("the home-screen app keeps an opaque status bar", async () => {
   assert.match(html, /status-bar-style" content="default"/);
 });
 
+test("the installed app scrolls a box, not the document", async () => {
+  // iOS 26 draws a scrolled document's text behind the clock.
+  assert.match(html, /display-mode:standalone\)\{\s*html,body\{height:100%;overflow:hidden\}/);
+  assert.match(html, /<div class="scroller">\s*<div class="wrap">/);
+});
+
 test("user text never goes through innerHTML", async () => {
   // Everything on this page is user-editable now. The one permitted use is the
   // progress counter, which interpolates two numbers and no user input.
