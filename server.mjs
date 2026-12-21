@@ -32,12 +32,13 @@
 // reach it can rewrite every list.
 
 import { createServer } from "node:http";
-import { readFile, writeFile, rename, mkdir, readdir, unlink } from "node:fs/promises";
+import { access, constants, readFile, writeFile, rename, mkdir, readdir, unlink } from "node:fs/promises";
 import { join, extname, normalize, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 
 const PORT = Number(process.env.PORT || 8080);
+const VERSION = /^[0-9a-f]{40}$/.test(process.env.GIT_SHA) ? process.env.GIT_SHA : "dev";
 const DATA_DIR = process.env.DATA_DIR || "/data";
 const PUBLIC_DIR = fileURLToPath(new URL("./public/", import.meta.url));
 const SEED_DIR = fileURLToPath(new URL("./seed/", import.meta.url));
@@ -449,6 +450,8 @@ async function migrateLegacy() {
   return true;
 }
 
+const isOrderFile = (name) => name.endsWith(".json") && !name.endsWith(".history.json");
+
 async function load() {
   await mkdir(ORDERS_DIR, { recursive: true });
 
@@ -465,9 +468,7 @@ async function load() {
   try {
     // .history.json sits alongside each order; adopting one as an order would
     // put a second copy of every list in the library.
-    files = (await readdir(ORDERS_DIR)).filter(
-      (f) => f.endsWith(".json") && !f.endsWith(".history.json")
-    );
+    files = (await readdir(ORDERS_DIR)).filter(isOrderFile);
   } catch {}
 
   for (const file of files.sort()) {
@@ -697,11 +698,39 @@ async function createOrder(payload) {
   return order;
 }
 
+// Kit v2.10.0 packages/health/src/index.ts, adapted for node:http without npm.
+// In-memory orders survive a lost mount. Check both atomic rename destinations
+// without writing a probe file. A user's only order can legitimately be empty.
+async function ready() {
+  if (!orders.size || (process.env.GIT_SHA && VERSION === "dev")) return false;
+  const mode = constants.R_OK | constants.W_OK | constants.X_OK;
+  let timer;
+  try {
+    return await Promise.race([
+      Promise.all([
+        access(DATA_DIR, mode),
+        access(ORDERS_DIR, mode),
+        readdir(ORDERS_DIR, { withFileTypes: true }),
+      ]).then(([, , files]) => files.some((file) => file.isFile() && isOrderFile(file.name))),
+      new Promise((resolve) => { timer = setTimeout(() => resolve(false), 2000); }),
+    ]);
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   const path = url.pathname;
 
   try {
+    if (path === "/api/health" && req.method === "GET") {
+      const ok = await ready();
+      return sendJson(res, ok ? 200 : 503, { ok, version: VERSION }, { "content-type": "application/json" });
+    }
+
     if (path === "/healthz") {
       return sendJson(res, 200, {
         ok: true,
@@ -996,7 +1025,7 @@ await mkdir(DATA_DIR, { recursive: true });
 await load();
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`listening on :${PORT} (data: ${DATA_DIR})`);
+  console.log(`listening on :${server.address().port} (data: ${DATA_DIR})`);
 });
 
 for (const sig of ["SIGTERM", "SIGINT"]) {

@@ -15,7 +15,9 @@ COPY seed ./seed
 RUN mkdir -p /data && chown node:node /data
 USER node
 
-ENV NODE_ENV=production \
+ARG GIT_SHA
+ENV GIT_SHA=${GIT_SHA} \
+    NODE_ENV=production \
     PORT=8080 \
     DATA_DIR=/data
 

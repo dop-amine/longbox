@@ -36,6 +36,18 @@ plus a `public/` directory.
 | `/api/state/:id` | PATCH | apply tick ops: `{ops: [{id, c, t}]}` |
 | `/api/seeds` | GET | the bundled examples you can start from |
 | `/healthz` | GET | liveness, used by the container healthcheck |
+| `/api/health` | GET | readiness and image revision, used by Catalog |
+
+`GET /api/health` follows [Kit's health contract](https://github.com/dop-amine/kit/blob/v2.10.0/packages/health/README.md)
+using Node builtins. It returns only `ok` and `version` with `Cache-Control: no-store`.
+CI passes the full commit SHA as the `GIT_SHA` build argument. A local build
+without it reports `dev`. A malformed revision fails readiness.
+
+Readiness requires a loaded library, read/write and search access to both
+data directories and at least one order file. No probe writes to disk.
+A list with zero items is valid. Failure or a two-second timeout gives 503
+instead of 200. The existing LAN-only `/healthz` retains the library counts
+for the image smoke test. Longbox has no sign-in, so there is no detail route.
 
 Under `DATA_DIR`:
 
@@ -238,12 +250,13 @@ node test/page.test.mjs      #  6 assertions — script/markup agreement
 node test/sync.test.mjs      # 10 assertions — ticks and merge rules
 node test/orders.test.mjs    # 35 assertions — library, editing, import, history,
                              #                 backup/restore, migration
+node test/health.test.mjs    # readiness, revision, storage failure and recovery
 node --check server.mjs
 # regenerate the icons, manifest and og.png from brand/mark.svg + kit.app.json, from a Kit checkout:
 NODE_PATH=<kit>/registry/node_modules node <kit>/registry/src/files/kit-icons.mjs kit.app.json --out public
 ```
 
-No framework and no dependencies. The two API suites spawn the real server
+No framework and no dependencies. The three API suites spawn the real server
 against a temp directory and talk to it over HTTP; `orders.test.mjs` also
 builds a legacy single-list data directory and asserts it migrates.
 
@@ -252,8 +265,9 @@ page: it checks that every id the script looks up is defined in the markup,
 that no user text reaches `innerHTML`, and that no single reading order is
 hardcoded into the page any more.
 
-CI runs all three, then **builds the image, starts it, and requires it to
-answer `/healthz` with a seeded library and serve the page** before publishing.
+CI runs all four suites. On main it then **builds the image, starts it, and
+requires a seeded library on `/healthz`, the page and the exact build revision
+on `/api/health`** before publishing.
 That gate exists because the unit tests all pass against the source tree, so
 they cannot see a file the Dockerfile forgot to copy — which shipped once as a
 crash-looping container.
