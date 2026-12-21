@@ -24,6 +24,7 @@ jobs:
       - run: node test/page.test.mjs
       - run: node test/sync.test.mjs
       - run: node test/orders.test.mjs
+      - run: node test/health.test.mjs
 
   image:
     # The deployment target auto-pulls :latest, so merging to main deploys.
@@ -41,6 +42,7 @@ jobs:
         with:
           context: .
           load: true
+          build-args: GIT_SHA=${{ github.sha }}
           tags: longbox:candidate
 
       - name: The image must actually serve
@@ -64,6 +66,16 @@ jobs:
             || { echo "::error::the bundled example is missing from the library"; exit 1; }
           curl -sf localhost:8087/ | grep -q 'id="orderSelect"' \
             || { echo "::error::the page shell did not render"; exit 1; }
+          docker exec -i candidate node --input-type=module - "$GITHUB_SHA" <<'NODE'
+          import assert from "node:assert/strict";
+          const res = await fetch("http://127.0.0.1:8080/api/health", {
+            redirect: "error", signal: AbortSignal.timeout(5000),
+          });
+          assert.equal(res.status, 200);
+          assert.equal(res.headers.get("content-type"), "application/json");
+          assert.equal(res.headers.get("cache-control"), "no-store");
+          assert.deepEqual(await res.json(), { ok: true, version: process.argv[2] });
+          NODE
           docker rm -f candidate
 
       - uses: docker/login-action@v3
@@ -75,6 +87,7 @@ jobs:
         with:
           context: .
           push: true
+          build-args: GIT_SHA=${{ github.sha }}
           tags: |
             ghcr.io/dop-amine/longbox:latest
             ghcr.io/dop-amine/longbox:${{ github.sha }}
